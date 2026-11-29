@@ -1,0 +1,89 @@
+{
+  "name": "Lead Webhook -> Deduplicate -> Bitrix24 / AmoCRM + Google Sheets + Telegram",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Inbound Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "parameters": {
+        "path": "leads-intake",
+        "httpMethod": "POST"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Normalize & Deduplicate (Code)",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const item = $input.first().json; return [{ json: { ...item, phone: String(item.phone || '').replace(/\\D+/g, '') } }];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Create CRM Deal (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.CRM_WEBHOOK_URL}}"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Append Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "parameters": {
+        "operation": "append"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Notify Manager Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage"
+      }
+    }
+  ],
+  "connections": {
+    "Inbound Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate (Code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate (Code)": {
+      "main": [
+        [
+          {
+            "node": "Create CRM Deal (HTTP)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM Deal (HTTP)": {
+      "main": [
+        [
+          {
+            "node": "Notify Manager Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
