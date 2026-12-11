@@ -29,6 +29,27 @@ print(to_sheets_row(lead))
 
 The example formats a Bitrix24 deal with a 12,000 RUB opportunity and a Google Sheets row. It does not create records or send messages.
 
+## Try a repeated submission
+
+This example uses a temporary SQLite file. Both calls reuse the same enquiry ID, as a form sender would on retry.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from src.local_intake import accept_lead
+
+with TemporaryDirectory() as folder:
+    db = Path(folder) / "demo.sqlite"
+    lead = {"title": "Synthetic website enquiry", "budget": 12000}
+    print(accept_lead(db, "site", "demo-001", lead))  # True: recorded
+    print(accept_lead(db, "site", "demo-001", lead))  # False: duplicate
+```
+
+The unique key is the source plus enquiry ID. Reusing the key with a different
+mapped payload raises an error and keeps the original row. This is an offline
+example for synthetic data. The n8n blueprint does not use this database, and
+the local check does not guarantee delivery or deduplication in external systems.
+
 ## What is included
 
 - [Python mappers](src/sync_adapters.py) for Bitrix24, Airtable and Google Sheets.
