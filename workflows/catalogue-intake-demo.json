@@ -1,0 +1,214 @@
+{
+  "id": "catalogDemo4rH82",
+  "name": "Lighting catalogue | Offline CRM and spreadsheet preview",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000001",
+      "name": "Start offline demo",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000002",
+      "name": "Five sample requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function examples() {\n  const a = {\n    request_id: \"14dd2b61-7e10-4a2d-bd83-94c1c06f6411\",\n    contact: \"designer@example.test\",\n    lines: [\n      { sku: \"T01\", quantity: 2, unit_price_rub: 12400 },\n      { sku: \"P02\", quantity: 1, unit_price_rub: 18900 },\n    ],\n  };\n  return [\n    a, { ...a, contact: \" DESIGNER@example.test \", lines: [...a.lines].reverse() },\n    { ...a, lines: [{ sku: \"T01\", quantity: 3, unit_price_rub: 12400 }] },\n    { ...a, contact: \"\" },\n    {\n      request_id: \"a9284374-67f7-4316-82cb-8d360d90d820\",\n      contact: \"loft@example.test\",\n      lines: [{ sku: \"P05\", quantity: 3, unit_price_rub: 9900 }],\n    },\n  ];\n}\nreturn examples().map(json => ({ json }));"
+      },
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000003",
+      "name": "Validate and deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function cleanQuote(raw) {\n  function check(condition, message) {\n    if (!condition) throw new Error(message);\n  }\n  check(raw && typeof raw === \"object\" && !Array.isArray(raw), \"object\");\n  const { request_id, contact, lines } = raw;\n  check(typeof request_id === \"string\" && /^[\\da-f]{8}-(?:[\\da-f]{4}-){3}[\\da-f]{12}$/i.test(request_id), \"id\");\n  check(typeof contact === \"string\" && contact.trim().length <= 180 &&\n    /^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$/i.test(contact.trim()) &&\n    !/^[=+@-]/.test(contact.trim()), \"contact\");\n  check(Array.isArray(lines) && lines.length > 0 && lines.length <= 40, \"lines\");\n  const skus = new Set();\n  const normalized = lines.map(row => {\n    check(row && typeof row === \"object\" && !Array.isArray(row), \"row\");\n    const { sku, quantity, unit_price_rub } = row;\n    check(typeof sku === \"string\" && /^[A-Z][A-Z0-9-]{1,23}$/.test(sku), \"sku\");\n    check(!skus.has(sku), \"duplicate_sku\");\n    skus.add(sku);\n    check(Number.isInteger(quantity) && quantity > 0 && quantity <= 99, \"quantity\");\n    check(Number.isInteger(unit_price_rub) && unit_price_rub > 0 && unit_price_rub <= 10000000, \"price\");\n    return { sku, quantity, unit_price_rub };\n  });\n  normalized.sort((a,b) => a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0);\n  return { request_id: request_id.toLowerCase(), contact: contact.trim().toLowerCase(), lines: normalized };\n}\n\nfunction project(quote) {\n  const { request_id, contact, lines } = quote;\n  const amount = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_rub, 0);\n  const title = \"Подборка света \" + request_id.slice(0, 8);\n  const details = lines.map(p => p.sku + \" × \" + p.quantity).join(\", \");\n  return {\n    amount,\n    deal: { fields: {\n      TITLE: title, OPPORTUNITY: amount, CURRENCY_ID: \"RUB\",\n      COMMENTS: [request_id, contact, details].join(\"\\n\"), SOURCE_ID: \"WEB\",\n    } },\n    sheet: [request_id, contact, details, amount, \"RUB\", \"catalog\"],\n    airtable: { fields: { Title: title, Contact: contact, Budget: amount, Stage: \"New\" } },\n  };\n}\n\nfunction processBatch(input, known = new Map()) {\n  return input.map((raw, index) => {\n    let quote;\n    try {\n      quote = cleanQuote(raw);\n    } catch (error) {\n      return { index, status: \"invalid\", reason: error.message };\n    }\n    const key = quote.request_id;\n    const fingerprint = JSON.stringify(quote);\n    if (known.has(key)) {\n      return { index, id: key, status: known.get(key) === fingerprint ? \"duplicate\" : \"conflict\" };\n    }\n    known.set(key, fingerprint);\n    return { index, id: key, status: \"accepted\", ...project(quote) };\n  });\n}\nreturn processBatch($input.all().map(item => item.json)).map(json => ({ json }));"
+      },
+      "position": [
+        470,
+        0
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000004",
+      "name": "Bitrix24 deal drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all().filter(item => item.json.status === 'accepted')\n  .map(({ json }) => ({ json: { kind: 'deal', id: json.id, body: json.deal } }));"
+      },
+      "position": [
+        740,
+        -200
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000005",
+      "name": "Google Sheets rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all().filter(item => item.json.status === 'accepted')\n  .map(({ json }) => ({ json: { kind: 'sheet', id: json.id, values: json.sheet } }));"
+      },
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000006",
+      "name": "Duplicates and review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all().filter(item => item.json.status !== 'accepted')\n  .map(({ json }) => ({ json: { kind: 'held', ...json } }));"
+      },
+      "position": [
+        740,
+        200
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000007",
+      "name": "Collect preview",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "position": [
+        1020,
+        0
+      ]
+    },
+    {
+      "id": "e16f7cc1-4f75-4379-8db7-000000000008",
+      "name": "Check expected result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const items = $input.all().map(item => item.json);\nconst deals = items.filter(item => item.kind === 'deal');\nconst rows = items.filter(item => item.kind === 'sheet');\nconst held = items.filter(item => item.kind === 'held');\nconst amount = rows.reduce((sum,row) => sum + row.values[3], 0);\nif (deals.length !== 2 || rows.length !== 2 || held.length !== 3 || amount !== 73400)\n  throw new Error('Sample output changed. Review the input and mappings.');\nreturn [{ json: { amount_rub: amount, deals, rows, held } }];"
+      },
+      "position": [
+        1250,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Start offline demo": {
+      "main": [
+        [
+          {
+            "node": "Five sample requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Five sample requests": {
+      "main": [
+        [
+          {
+            "node": "Validate and deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Bitrix24 deal drafts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Sheets rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Duplicates and review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bitrix24 deal drafts": {
+      "main": [
+        [
+          {
+            "node": "Collect preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets rows": {
+      "main": [
+        [
+          {
+            "node": "Collect preview",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Duplicates and review": {
+      "main": [
+        [
+          {
+            "node": "Collect preview",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Collect preview": {
+      "main": [
+        [
+          {
+            "node": "Check expected result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

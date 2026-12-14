@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193137">
+  <title>Входящие — проверка заявок перед CRM</title>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Входящие — из каталога в CRM">
+  <meta property="og:description" content="Передайте заявку из каталога, проверьте дубли и скачайте строки для таблицы. В репозитории есть сценарий n8n.">
+  <meta property="og:url" content="https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/">
+  <meta property="og:image" content="https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/share.jpg">
+  <meta property="og:image:alt" content="Две подготовленные сделки и примеры дублей и расхождений">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="description" content="Загрузите пример заявки из каталога, проверьте дубли и скачайте подготовленные строки для таблицы. Без реальной отправки.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="inbox.css">
+  <script type="module" src="inbox.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="34" height="34">Входящие</a>
+      <span class="context">Проверка заявок перед CRM</span>
+      <a class="repo" href="https://github.com/DarkSoft010210/n8n-crm-sheets-sync-templates">Код и n8n</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="mast">
+      <div>
+        <h1>Заявки из каталога</h1>
+        <p>Проверка в браузере. В CRM и таблицы ничего не отправляется.</p>
+      </div>
+      <div class="actions">
+        <button id="restart">Сбросить демо</button>
+        <button id="repeat" class="outline">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6v6h-6M4 18v-6h6M5 8a8 8 0 0 1 14 1l1 3M4 12l1 3a8 8 0 0 0 14 1"/></svg>
+          Повторить пакет
+        </button>
+        <button id="read" class="primary">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M7 8l5-5 5 5m-5-5v12"/></svg>
+          Загрузить JSON
+        </button>
+        <input hidden type="file" id="file" accept=".json,application/json">
+      </div>
+    </div>
+    <div id="warning" role="alert"></div>
+    <div class="overview">
+      <div class="counts" aria-live="polite">
+        <span id="summary"></span>
+        <span id="amount"></span>
+      </div>
+      <button id="download" aria-label="Скачать готовые строки CSV">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5"/></svg>Скачать CSV
+      </button>
+    </div>
+    <div class="desk">
+      <section id="list" aria-label="Журнал заявок">
+        <div id="filters" role="group" aria-label="Фильтр обработки"></div>
+        <div class="titles"><span>Событие</span><span>Номер заявки</span><span>Проверка</span><span>Сумма</span></div>
+        <div id="events"></div>
+        <p id="blank" hidden>В этой группе нет событий. Выберите другой фильтр.</p>
+        <p id="last" role="status"></p>
+      </section>
+      <section aria-labelledby="inspector" id="details" tabindex="-1">
+        <div class="heading"><h2 id="inspector">Результат проверки</h2><span id="badge"></span></div>
+        <p id="explain"></p>
+        <div id="accepted">
+          <div id="destinations" role="group" aria-label="Подготовленные поля">
+            <button type="button" data-view="deal" aria-pressed="true">Битрикс24</button>
+            <button type="button" data-view="sheet" aria-pressed="false">Таблица</button>
+            <button type="button" data-view="airtable" aria-pressed="false">Airtable</button>
+          </div>
+          <dl id="fields"></dl>
+          <button type="button" class="outline" id="json">Скачать поля в JSON</button>
+        </div>
+        <button type="button" id="original" class="outline" hidden>Открыть исходную заявку</button>
+        <button type="button" id="back">К списку заявок</button>
+      </section>
+    </div>
+    <details>
+      <summary>Как проверить на своём примере</summary>
+      <p>В <a href="https://darksoft010210.github.io/lighting-catalog-xlsx/?list=T01:2,P02:1" target="_blank" rel="noopener">демо каталога</a> сформируйте заявку и скачайте её в JSON. Здесь загрузите тот же файл дважды. При повторе сумма не увеличится.</p>
+      <p>Можно взять <a href="requests.json" download>пять тестовых обращений</a>. Файл до 1 МБ, одна заявка или массив до 500 записей. Используйте вымышленные контакты. Данные хранятся в этой вкладке до перезагрузки.</p>
+      <p>Браузер суммирует цены из файла. Перед боевым импортом сумму нужно сверять с доверенным прайсом на стороне продавца.</p>
+    </details>
+  </main>
+  <noscript>Для проверки заявок нужен JavaScript.</noscript>
+</body>
+</html>

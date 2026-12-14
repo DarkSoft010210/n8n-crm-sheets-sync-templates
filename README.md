@@ -1,61 +1,67 @@
-# Form to CRM and Telegram: n8n blueprint + Python adapters
+# Из каталога в CRM — проверка заявок и выгрузка в таблицу
 
-**What this demonstrates:** taking an incoming web lead, preparing a CRM payload and a spreadsheet row, and showing where a Telegram notification fits. This is a portfolio demo. You can try the Python adapters locally without a CRM account, bot token, or live webhook.
+**[Открыть журнал](https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/)** · [Скачать сценарий n8n](https://raw.githubusercontent.com/DarkSoft010210/n8n-crm-sheets-sync-templates/main/workflows/catalogue-intake-demo.json) · [Пример входных данных](docs/requests.json) · [English](#english)
 
-## Try it in 2 minutes
+У одной заявки может быть несколько доставок. Если состав совпадает, в таблице нужна одна строка. Если под тем же номером пришла новая цена или изменился контакт, менеджеру важно увидеть расхождение и сохранить исходные данные.
 
-With Python 3.11+ from the repository root:
+[![Журнал событий и поля сделки для Битрикс24](docs/preview.png)](https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/)
+
+## Что проверить
+
+Откройте [пять тестовых обращений](https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/) и нажмите «Повторить пакет». Сумма останется 73 400 ₽. В CSV будут только две строки. В разделе «Проверить» откройте конфликт и сравните его с исходной заявкой.
+
+| Событие | Результат |
+|---|---|
+| Комплект из двух моделей | Сделка и строка таблицы на 43 700 ₽ |
+| Тот же номер с другим порядком позиций и регистром почты | Повтор, без второй сделки |
+| Тот же номер с другим составом | Конфликт, исходная заявка сохранена |
+| Пустой контакт | Ошибка для проверки менеджером |
+| Новый номер и три подвеса | Сделка и строка таблицы на 29 700 ₽ |
+
+**Два проекта вместе.** Откройте [подборку света «Полутон»](https://darksoft010210.github.io/lighting-catalog-xlsx/?list=T01:2,P02:1), нажмите «Сформировать заявку» и скачайте JSON. Загрузите файл в журнал дважды. Первая загрузка добавит одну заявку на 43 700 ₽, вторая будет помечена как повтор. Название, сумма и комментарий доступны в вариантах для Битрикс24, Airtable и таблицы.
+
+Демо работает в браузере с вымышленными данными. Файлы остаются в текущей вкладке. Можно загрузить один объект или массив до 500 обращений, не более 1 МБ. Перезагрузка очищает журнал.
+
+## Запуск в n8n
+
+Импортируйте [catalogue-intake-demo.json](workflows/catalogue-intake-demo.json) в тестовое пространство n8n и запустите вручную. Восемь узлов обрабатывают синтетический пакет, готовят поля сделок, строки Google Sheets и очередь проверки. Последний узел сверяет сумму и число записей. В сценарии нет внешних запросов, токенов, отправки сообщений или подписок на вебхуки.
+
+Для воспроизводимой проверки без своего сервера нужны Python 3.11+ и Docker с Linux-контейнерами. При первом запуске Docker загрузит образ. Затем команда импортирует и выполнит сценарий в одноразовом контейнере с отключённой сетью.
+
+```bash
+python scripts/check_n8n.py
+```
+
+Контрольный результат в n8n 3.5.6 — `{"deals": 2, "rows": 2, "held": 3, "rub": 73400}`. [Проверяющий скрипт](scripts/check_n8n.py) разбирает фактический ответ последнего узла и проверяет три причины пропуска. Дедупликация в ручном сценарии ограничена одним пакетом.
+
+## Сохранение между запусками
+
+Утилита на Python использует SQLite. Ей не нужны аккаунты CRM, Docker или внешний API. Команды ниже запускаются из корня проекта в новой рабочей копии.
+
+```bash
+python -m src.catalogue
+python -m src.catalogue docs/requests.json --db inbox.sqlite --csv first.csv
+python -m src.catalogue docs/requests.json --db inbox.sqlite --csv repeat.csv
+```
+
+Первый запуск без `--db` использует временную базу. Два запуска с одинаковой базой сохранят ровно две уникальные заявки. При повторном импорте новых сумм не добавится. Оба CSV будут содержать полный набор принятых записей. Для экспорта указывайте новое имя файла.
+
+Сравнивается нормализованный состав по артикулам, количеству, цене каждой позиции и контакту. Даже если итоговая сумма осталась прежней, замена товара или цены приведёт к конфликту. [Исходный адаптер веб-форм](src/local_intake.py) также доступен отдельно.
+
+## Разработка
 
 ```bash
 python -m pip install -r requirements.txt pytest
 python -m pytest -q
+node --test tests/quote.test.mjs
 ```
 
-Open Python from the same directory and run this example using synthetic data:
+[Модуль браузера](docs/quote.mjs) используется и в Code-узле n8n. После изменения логики выполните `node scripts/build-workflow.mjs`, затем повторите тесты и проверку контейнера. Для JavaScript нужен Node.js 20+ без npm-пакетов.
 
-```python
-from src.sync_adapters import to_bitrix24_deal, to_sheets_row
+[Схема для будущего подключения](workflows/lead_to_crm_sheets_telegram.json) отделена от рабочего учебного сценария. В ней отключены внешние узлы. Для реального запуска нужны подтверждённый источник цен, проверка входящих запросов, доступ к конкретной CRM, сопоставление её полей, права на лист и согласованный канал уведомлений. Успешная локальная обработка не подтверждает доставку в сторонний сервис.
 
-lead = {
-    "title": "Sample website enquiry",
-    "budget": 12000,
-    "currency": "RUB",
-    "source": "site",
-}
+## English
 
-print(to_bitrix24_deal(lead)["fields"])
-print(to_sheets_row(lead))
-```
+[Try the intake journal](https://darksoft010210.github.io/n8n-crm-sheets-sync-templates/). Five sample events produce two CRM drafts and two spreadsheet rows. A duplicate, a changed request and a missing contact are held separately. Replay the batch to confirm that the total stays at 73,400 RUB.
 
-The example formats a Bitrix24 deal with a 12,000 RUB opportunity and a Google Sheets row. It does not create records or send messages.
-
-## Try a repeated submission
-
-This example uses a temporary SQLite file. Both calls reuse the same enquiry ID, as a form sender would on retry.
-
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from src.local_intake import accept_lead
-
-with TemporaryDirectory() as folder:
-    db = Path(folder) / "demo.sqlite"
-    lead = {"title": "Synthetic website enquiry", "budget": 12000}
-    print(accept_lead(db, "site", "demo-001", lead))  # True: recorded
-    print(accept_lead(db, "site", "demo-001", lead))  # False: duplicate
-```
-
-The unique key is the source plus enquiry ID. Reusing the key with a different
-mapped payload raises an error and keeps the original row. This is an offline
-example for synthetic data. The n8n blueprint does not use this database, and
-the local check does not guarantee delivery or deduplication in external systems.
-
-## What is included
-
-- [Python mappers](src/sync_adapters.py) for Bitrix24, Airtable and Google Sheets.
-- [n8n blueprint](workflows/lead_to_crm_sheets_telegram.json) illustrating a webhook, normalization, a generic CRM HTTP request, a spreadsheet step and a Telegram notification after the CRM request.
-- [Local tests](tests/test_workflows.py) covering mapper output and basic workflow structure. They do not execute n8n or call external APIs.
-
-## Adapting the blueprint to a real project
-
-Connect credentials and map the actual request body, spreadsheet columns and Telegram chat in a test instance. The generic HTTP node is not a configured amoCRM connector. Despite the existing node name, the current code node normalizes the phone number; it does not prevent duplicate leads. Before using a public webhook, add authentication and a stable enquiry ID to prevent duplicate writes. Check three cases in a test CRM: a regular enquiry, a repeated submission, and a CRM error that must not send a success notification.
+The manual n8n workflow runs without credentials or network access. The Python CLI adds persistent deduplication across runs. Both use fictional inputs and prepare data for review. External CRM, spreadsheet and messaging writes are disabled.

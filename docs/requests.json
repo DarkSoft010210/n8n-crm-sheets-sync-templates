@@ -1,0 +1,72 @@
+[
+  {
+    "request_id": "14dd2b61-7e10-4a2d-bd83-94c1c06f6411",
+    "contact": "designer@example.test",
+    "lines": [
+      {
+        "sku": "T01",
+        "quantity": 2,
+        "unit_price_rub": 12400
+      },
+      {
+        "sku": "P02",
+        "quantity": 1,
+        "unit_price_rub": 18900
+      }
+    ]
+  },
+  {
+    "request_id": "14dd2b61-7e10-4a2d-bd83-94c1c06f6411",
+    "contact": " DESIGNER@example.test ",
+    "lines": [
+      {
+        "sku": "P02",
+        "quantity": 1,
+        "unit_price_rub": 18900
+      },
+      {
+        "sku": "T01",
+        "quantity": 2,
+        "unit_price_rub": 12400
+      }
+    ]
+  },
+  {
+    "request_id": "14dd2b61-7e10-4a2d-bd83-94c1c06f6411",
+    "contact": "designer@example.test",
+    "lines": [
+      {
+        "sku": "T01",
+        "quantity": 3,
+        "unit_price_rub": 12400
+      }
+    ]
+  },
+  {
+    "request_id": "14dd2b61-7e10-4a2d-bd83-94c1c06f6411",
+    "contact": "",
+    "lines": [
+      {
+        "sku": "T01",
+        "quantity": 2,
+        "unit_price_rub": 12400
+      },
+      {
+        "sku": "P02",
+        "quantity": 1,
+        "unit_price_rub": 18900
+      }
+    ]
+  },
+  {
+    "request_id": "a9284374-67f7-4316-82cb-8d360d90d820",
+    "contact": "loft@example.test",
+    "lines": [
+      {
+        "sku": "P05",
+        "quantity": 3,
+        "unit_price_rub": 9900
+      }
+    ]
+  }
+]

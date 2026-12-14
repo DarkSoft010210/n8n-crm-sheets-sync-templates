@@ -12,6 +12,10 @@ from typing import Any
 from .sync_adapters import to_bitrix24_deal, to_sheets_row
 
 
+class PayloadConflict(ValueError):
+    """The same source and enquiry ID produced different data."""
+
+
 def accept_lead(database: Path, source: str, enquiry_id: str, lead: dict[str, Any]) -> bool:
     """Return True on first acceptance, False on an identical replay.
 
@@ -20,13 +24,19 @@ def accept_lead(database: Path, source: str, enquiry_id: str, lead: dict[str, An
     """
     if any(not isinstance(value, str) or not value.strip() for value in (source, enquiry_id)):
         raise ValueError("source and enquiry_id must be non-empty strings")
-    key = (source.strip(), enquiry_id.strip())
-    fields = {**lead, "source": key[0]}
+    fields = {**lead, "source": source.strip()}
     payload = json.dumps(
         {"crm": to_bitrix24_deal(fields), "sheet": to_sheets_row(fields)},
         sort_keys=True,
         allow_nan=False,
     )
+    return record_payload(database, source, enquiry_id, payload)
+
+
+def record_payload(database: Path, source: str, enquiry_id: str, payload: str) -> bool:
+    key = (source.strip(), enquiry_id.strip())
+    if not all(key):
+        raise ValueError("source and enquiry_id must be non-empty strings")
     with closing(sqlite3.connect(database)) as conn, conn:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS demo_leads ("
@@ -44,5 +54,5 @@ def accept_lead(database: Path, source: str, enquiry_id: str, lead: dict[str, An
             "SELECT payload FROM demo_leads WHERE source = ? AND enquiry_id = ?", key
         ).fetchone()
         if stored != payload:
-            raise ValueError("enquiry_id already used with different data")
+            raise PayloadConflict("enquiry_id already used with different data")
         return False
